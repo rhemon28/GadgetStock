@@ -1,0 +1,29 @@
+## Feature List
+
+1. Authentication
+- Secure admin login with username and password
+- Logout and return to the login screen
+
+2. Category Management
+- Add, edit, and delete gadget categories (e.g., Mobile, Headphone, Charger)
+
+3. Supplier Management
+- Add, edit, and delete supplier records (name and phone number)
+
+4. Product Management
+- Add, edit, and delete gadgets with brand, price, quantity, category, and supplier
+- Search products by name or brand
+- View all products in a single table
+
+5. Stock In
+- Record incoming stock for a product
+- Product quantity increases automatically
+
+6. Stock Out
+- Record outgoing stock (sales) for a product
+- Product quantity decreases automatically
+- Prevents removing more items than are available in stock
+
+7. Stock History
+- View the complete log of all stock-in and stock-out transactions with product, quantity, type, and date
+
