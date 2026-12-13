@@ -18,16 +18,6 @@ namespace GadgetStock
             InitializeComponent();
         }
 
-        private void label1_Click(object sender, EventArgs e)
-        {
-
-        }
-
-        private void textBox1_TextChanged(object sender, EventArgs e)
-        {
-
-        }
-
         private void LoginForm_Load(object sender, EventArgs e)
         {
 
@@ -46,29 +36,34 @@ namespace GadgetStock
 
             try
             {
-                using (var conn = Db.GetConnection())
-                {
-                    conn.Open();
-                    string sql = "SELECT COUNT(*) FROM Users WHERE Username=@u AND Password=@p";
-                    using (var cmd = new SQLiteCommand(sql, conn))
-                    {
-                        cmd.Parameters.AddWithValue("@u", username);
-                        cmd.Parameters.AddWithValue("@p", password);
-                        long count = (long)cmd.ExecuteScalar();
+                IAuthService auth = new UserRepository();   // interface দিয়ে ব্যবহার
+                User user = auth.Login(username, password);
 
-                        if (count > 0)
-                        {
-                            MessageBox.Show("Login successful!");
-                            // পরের ধাপে এখানে Dashboard খুলব
-                        }
-                        else
-                        {
-                            MessageBox.Show("Invalid username or password.");
-                            txtPassword.Clear();
-                            txtPassword.Focus();
-                        }
-                    }
+                if (user == null)
+                {
+                    MessageBox.Show("Invalid username or password.");
+                    txtPassword.Clear();
+                    txtPassword.Focus();
+                    return;
                 }
+
+                Session.Login(user);
+                this.Hide();
+                var dash = new DashboardForm();
+                dash.FormClosed += (s, args) =>
+                {
+                    if (dash.LoggedOut)
+                    {
+                        Session.Logout();
+                        txtPassword.Clear();
+                        this.Show();
+                    }
+                    else
+                    {
+                        this.Close();
+                    }
+                };
+                dash.Show();
             }
             catch (Exception ex)
             {
