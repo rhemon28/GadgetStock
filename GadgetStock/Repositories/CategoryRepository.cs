@@ -1,93 +1,169 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
+using System.Data.SqlClient;
 
 namespace GadgetStock
 {
-    public class CategoryRepository : IRepository<Category>, ISearchable<Category>
+    // ICategoryRepository interface-এর সব মেথড এখানে লিখতেই হবে
+    public sealed class CategoryRepository : ICategoryRepository
     {
-        private const string SelectSql = "SELECT CategoryId, Name FROM Categories ";
-
+        // সব ক্যাটাগরি আনা
         public List<Category> GetAll()
         {
-            return Query(SelectSql + "ORDER BY Name");
-        }
+            List<Category> list = new List<Category>();
 
-        public Category GetById(int id)
-        {
-            var list = Query(SelectSql + "WHERE CategoryId=@id", new SQLiteParameter("@id", id));
-            return list.Count > 0 ? list[0] : null;
-        }
+            SqlConnection conn = Db.GetConnection();
+            conn.Open();
 
-        public void Add(Category c)
-        {
-            Execute("INSERT INTO Categories (Name) VALUES (@n)", new SQLiteParameter("@n", c.Name));
-        }
+            string sql = "SELECT CategoryId, Name FROM Categories ORDER BY Name";
+            SqlCommand cmd = new SqlCommand(sql, conn);
+            SqlDataReader reader = cmd.ExecuteReader();
 
-        public void Update(Category c)
-        {
-            Execute("UPDATE Categories SET Name=@n WHERE CategoryId=@id",
-                    new SQLiteParameter("@n", c.Name),
-                    new SQLiteParameter("@id", c.Id));
-        }
-
-        public void Delete(int id)
-        {
-            using (var conn = Db.GetConnection())
+            while (reader.Read())
             {
-                conn.Open();
-                var chk = new SQLiteCommand("SELECT COUNT(*) FROM Products WHERE CategoryId=@id", conn);
-                chk.Parameters.AddWithValue("@id", id);
-                if ((long)chk.ExecuteScalar() > 0)
-                    throw new InvalidOperationException("Cannot delete: products exist in this category.");
+                int id = Convert.ToInt32(reader["CategoryId"]);
+                string name = reader["Name"].ToString();
+                Category c = new Category(id, name);
+                list.Add(c);
             }
-            Execute("DELETE FROM Categories WHERE CategoryId=@id", new SQLiteParameter("@id", id));
-        }
 
-        // ISearchable<Category>
-        public List<Category> Search(string keyword)
-        {
-            return Query(SelectSql + "WHERE Name LIKE @k ORDER BY Name",
-                         new SQLiteParameter("@k", "%" + keyword + "%"));
-        }
-
-        // Method overloading
-        public List<Category> Search(string keyword, bool exactMatch)
-        {
-            if (!exactMatch) return Search(keyword);
-            return Query(SelectSql + "WHERE Name = @k", new SQLiteParameter("@k", keyword));
-        }
-
-        private List<Category> Query(string sql, params SQLiteParameter[] ps)
-        {
-            var list = new List<Category>();
-            using (var conn = Db.GetConnection())
-            {
-                conn.Open();
-                using (var cmd = new SQLiteCommand(sql, conn))
-                {
-                    cmd.Parameters.AddRange(ps);
-                    using (var r = cmd.ExecuteReader())
-                    {
-                        while (r.Read())
-                            list.Add(new Category(Convert.ToInt32(r["CategoryId"]), r["Name"].ToString()));
-                    }
-                }
-            }
+            reader.Close();
+            conn.Close();
             return list;
         }
 
-        private void Execute(string sql, params SQLiteParameter[] ps)
+        // id দিয়ে একটা ক্যাটাগরি আনা (না পেলে null)
+        public Category GetById(int id)
         {
-            using (var conn = Db.GetConnection())
+            Category c = null;
+
+            SqlConnection conn = Db.GetConnection();
+            conn.Open();
+
+            string sql = "SELECT CategoryId, Name FROM Categories WHERE CategoryId=@id";
+            SqlCommand cmd = new SqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("@id", id);
+            SqlDataReader reader = cmd.ExecuteReader();
+
+            if (reader.Read())
             {
-                conn.Open();
-                using (var cmd = new SQLiteCommand(sql, conn))
-                {
-                    cmd.Parameters.AddRange(ps);
-                    cmd.ExecuteNonQuery();
-                }
+                c = new Category(Convert.ToInt32(reader["CategoryId"]), reader["Name"].ToString());
             }
+
+            reader.Close();
+            conn.Close();
+            return c;
+        }
+
+        // নতুন ক্যাটাগরি যোগ
+        public void Add(Category category)
+        {
+            SqlConnection conn = Db.GetConnection();
+            conn.Open();
+
+            string sql = "INSERT INTO Categories (Name) VALUES (@name)";
+            SqlCommand cmd = new SqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("@name", category.Name);
+            cmd.ExecuteNonQuery();
+
+            conn.Close();
+        }
+
+        // ক্যাটাগরির নাম বদলানো
+        public void Update(Category category)
+        {
+            SqlConnection conn = Db.GetConnection();
+            conn.Open();
+
+            string sql = "UPDATE Categories SET Name=@name WHERE CategoryId=@id";
+            SqlCommand cmd = new SqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("@name", category.Name);
+            cmd.Parameters.AddWithValue("@id", category.Id);
+            cmd.ExecuteNonQuery();
+
+            conn.Close();
+        }
+
+        // ক্যাটাগরি মুছে ফেলা (প্রোডাক্ট থাকলে মোছা যাবে না)
+        public void Delete(int id)
+        {
+            SqlConnection conn = Db.GetConnection();
+            conn.Open();
+
+            // আগে দেখা এই ক্যাটাগরিতে কয়টা প্রোডাক্ট আছে
+            string checkSql = "SELECT COUNT(*) FROM Products WHERE CategoryId=@id";
+            SqlCommand checkCmd = new SqlCommand(checkSql, conn);
+            checkCmd.Parameters.AddWithValue("@id", id);
+            int count = Convert.ToInt32(checkCmd.ExecuteScalar());
+
+            if (count > 0)
+            {
+                conn.Close();
+                throw new InvalidOperationException("Cannot delete: products exist in this category.");
+            }
+
+            string sql = "DELETE FROM Categories WHERE CategoryId=@id";
+            SqlCommand cmd = new SqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("@id", id);
+            cmd.ExecuteNonQuery();
+
+            conn.Close();
+        }
+
+        // নাম দিয়ে খোঁজা (লেখার অংশ মিললেই হবে)
+        public List<Category> Search(string keyword)
+        {
+            List<Category> list = new List<Category>();
+
+            SqlConnection conn = Db.GetConnection();
+            conn.Open();
+
+            string sql = "SELECT CategoryId, Name FROM Categories WHERE Name LIKE @key ORDER BY Name";
+            SqlCommand cmd = new SqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("@key", "%" + keyword + "%");
+            SqlDataReader reader = cmd.ExecuteReader();
+
+            while (reader.Read())
+            {
+                int id = Convert.ToInt32(reader["CategoryId"]);
+                string name = reader["Name"].ToString();
+                list.Add(new Category(id, name));
+            }
+
+            reader.Close();
+            conn.Close();
+            return list;
+        }
+
+        // Method overloading: একই নাম Search, কিন্তু প্যারামিটার আলাদা।
+        // exactMatch true হলে নাম হুবহু মিলতে হবে
+        public List<Category> Search(string keyword, bool exactMatch)
+        {
+            if (exactMatch == false)
+            {
+                return Search(keyword);
+            }
+
+            List<Category> list = new List<Category>();
+
+            SqlConnection conn = Db.GetConnection();
+            conn.Open();
+
+            string sql = "SELECT CategoryId, Name FROM Categories WHERE Name = @key";
+            SqlCommand cmd = new SqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("@key", keyword);
+            SqlDataReader reader = cmd.ExecuteReader();
+
+            while (reader.Read())
+            {
+                int id = Convert.ToInt32(reader["CategoryId"]);
+                string name = reader["Name"].ToString();
+                list.Add(new Category(id, name));
+            }
+
+            reader.Close();
+            conn.Close();
+            return list;
         }
     }
 }

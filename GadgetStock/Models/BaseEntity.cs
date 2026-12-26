@@ -2,34 +2,41 @@
 
 namespace GadgetStock
 {
-    // Abstract class: সব মডেলের কমন বেস
+    // সব মডেলের সাধারণ বাবা-ক্লাস (abstract মানে সরাসরি new BaseEntity() করা যায় না)
     public abstract class BaseEntity
     {
-        private int _id;   // Encapsulation: private ফিল্ড
+        // private ফিল্ড: বাইরে থেকে সরাসরি ছোঁয়া যায় না
+        private int _id;
 
-        // Property + validation
+        // Id প্রপার্টি: ঋণাত্মক সংখ্যা দিলে ভুল ধরবে
         public int Id
         {
             get { return _id; }
             set
             {
                 if (value < 0)
+                {
                     throw new ArgumentException("Id cannot be negative.");
+                }
                 _id = value;
             }
         }
 
-        protected BaseEntity() { }                    // default constructor
+        // id ছাড়া constructor
+        protected BaseEntity()
+        {
+            _id = 0;
+        }
 
-        protected BaseEntity(int id)                  // parameterized constructor
+        protected BaseEntity(int id)
         {
             Id = id;
         }
 
-        // Abstract method: সাবক্লাসকে ইমপ্লিমেন্ট করতেই হবে
+        // abstract মেথড: প্রতিটা সাবক্লাসকে নিজের মতো করে লিখতেই হবে
         public abstract string GetInfo();
 
-        // Overriding: object-এর ToString
+        // ToString() কে override করা হয়েছে
         public override string ToString()
         {
             return GetInfo();

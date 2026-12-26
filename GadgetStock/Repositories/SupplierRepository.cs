@@ -1,101 +1,173 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
+using System.Data.SqlClient;
 
 namespace GadgetStock
 {
-    public class SupplierRepository : IRepository<Supplier>, ISearchable<Supplier>
+    public class SupplierRepository : ISupplierRepository
     {
-        private const string SelectSql = "SELECT SupplierId, Name, Phone FROM Suppliers ";
-
+        // সব সাপ্লায়ার আনা
         public List<Supplier> GetAll()
         {
-            return Query(SelectSql + "ORDER BY Name");
-        }
+            List<Supplier> list = new List<Supplier>();
 
-        public Supplier GetById(int id)
-        {
-            var list = Query(SelectSql + "WHERE SupplierId=@id", new SQLiteParameter("@id", id));
-            return list.Count > 0 ? list[0] : null;
-        }
+            SqlConnection conn = Db.GetConnection();
+            conn.Open();
 
-        public void Add(Supplier s)
-        {
-            Execute("INSERT INTO Suppliers (Name, Phone) VALUES (@n, @p)",
-                    new SQLiteParameter("@n", s.Name),
-                    new SQLiteParameter("@p", s.Phone));
-        }
+            string sql = "SELECT SupplierId, Name, Phone FROM Suppliers ORDER BY Name";
+            SqlCommand cmd = new SqlCommand(sql, conn);
+            SqlDataReader reader = cmd.ExecuteReader();
 
-        public void Update(Supplier s)
-        {
-            Execute("UPDATE Suppliers SET Name=@n, Phone=@p WHERE SupplierId=@id",
-                    new SQLiteParameter("@n", s.Name),
-                    new SQLiteParameter("@p", s.Phone),
-                    new SQLiteParameter("@id", s.Id));
-        }
-
-        public void Delete(int id)
-        {
-            using (var conn = Db.GetConnection())
+            while (reader.Read())
             {
-                conn.Open();
-                var chk = new SQLiteCommand("SELECT COUNT(*) FROM Products WHERE SupplierId=@id", conn);
-                chk.Parameters.AddWithValue("@id", id);
-                if ((long)chk.ExecuteScalar() > 0)
-                    throw new InvalidOperationException("Cannot delete: products exist for this supplier.");
+                int id = Convert.ToInt32(reader["SupplierId"]);
+                string name = reader["Name"].ToString();
+                string phone = reader["Phone"].ToString();
+                list.Add(new Supplier(id, name, phone));
             }
-            Execute("DELETE FROM Suppliers WHERE SupplierId=@id", new SQLiteParameter("@id", id));
-        }
 
-        // ISearchable<Supplier>: নাম বা ফোন দিয়ে
-        public List<Supplier> Search(string keyword)
-        {
-            return Query(SelectSql + "WHERE Name LIKE @k OR Phone LIKE @k ORDER BY Name",
-                         new SQLiteParameter("@k", "%" + keyword + "%"));
-        }
-
-        // Method overloading
-        public List<Supplier> Search(string keyword, bool exactMatch)
-        {
-            if (!exactMatch) return Search(keyword);
-            return Query(SelectSql + "WHERE Name = @k", new SQLiteParameter("@k", keyword));
-        }
-
-        private List<Supplier> Query(string sql, params SQLiteParameter[] ps)
-        {
-            var list = new List<Supplier>();
-            using (var conn = Db.GetConnection())
-            {
-                conn.Open();
-                using (var cmd = new SQLiteCommand(sql, conn))
-                {
-                    cmd.Parameters.AddRange(ps);
-                    using (var r = cmd.ExecuteReader())
-                    {
-                        while (r.Read())
-                        {
-                            list.Add(new Supplier(
-                                Convert.ToInt32(r["SupplierId"]),
-                                r["Name"].ToString(),
-                                r["Phone"] == DBNull.Value ? "" : r["Phone"].ToString()));
-                        }
-                    }
-                }
-            }
+            reader.Close();
+            conn.Close();
             return list;
         }
 
-        private void Execute(string sql, params SQLiteParameter[] ps)
+        // id দিয়ে একজন সাপ্লায়ার আনা (না পেলে null)
+        public Supplier GetById(int id)
         {
-            using (var conn = Db.GetConnection())
+            Supplier s = null;
+
+            SqlConnection conn = Db.GetConnection();
+            conn.Open();
+
+            string sql = "SELECT SupplierId, Name, Phone FROM Suppliers WHERE SupplierId=@id";
+            SqlCommand cmd = new SqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("@id", id);
+            SqlDataReader reader = cmd.ExecuteReader();
+
+            if (reader.Read())
             {
-                conn.Open();
-                using (var cmd = new SQLiteCommand(sql, conn))
-                {
-                    cmd.Parameters.AddRange(ps);
-                    cmd.ExecuteNonQuery();
-                }
+                s = new Supplier(Convert.ToInt32(reader["SupplierId"]),
+                                 reader["Name"].ToString(),
+                                 reader["Phone"].ToString());
             }
+
+            reader.Close();
+            conn.Close();
+            return s;
+        }
+
+        // নতুন সাপ্লায়ার যোগ
+        public void Add(Supplier supplier)
+        {
+            SqlConnection conn = Db.GetConnection();
+            conn.Open();
+
+            string sql = "INSERT INTO Suppliers (Name, Phone) VALUES (@name, @phone)";
+            SqlCommand cmd = new SqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("@name", supplier.Name);
+            cmd.Parameters.AddWithValue("@phone", supplier.Phone);
+            cmd.ExecuteNonQuery();
+
+            conn.Close();
+        }
+
+        // সাপ্লায়ারের তথ্য বদলানো
+        public void Update(Supplier supplier)
+        {
+            SqlConnection conn = Db.GetConnection();
+            conn.Open();
+
+            string sql = "UPDATE Suppliers SET Name=@name, Phone=@phone WHERE SupplierId=@id";
+            SqlCommand cmd = new SqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("@name", supplier.Name);
+            cmd.Parameters.AddWithValue("@phone", supplier.Phone);
+            cmd.Parameters.AddWithValue("@id", supplier.Id);
+            cmd.ExecuteNonQuery();
+
+            conn.Close();
+        }
+
+        // সাপ্লায়ার মুছে ফেলা (তার প্রোডাক্ট থাকলে মোছা যাবে না)
+        public void Delete(int id)
+        {
+            SqlConnection conn = Db.GetConnection();
+            conn.Open();
+
+            string checkSql = "SELECT COUNT(*) FROM Products WHERE SupplierId=@id";
+            SqlCommand checkCmd = new SqlCommand(checkSql, conn);
+            checkCmd.Parameters.AddWithValue("@id", id);
+            int count = Convert.ToInt32(checkCmd.ExecuteScalar());
+
+            if (count > 0)
+            {
+                conn.Close();
+                throw new InvalidOperationException("Cannot delete: products exist for this supplier.");
+            }
+
+            string sql = "DELETE FROM Suppliers WHERE SupplierId=@id";
+            SqlCommand cmd = new SqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("@id", id);
+            cmd.ExecuteNonQuery();
+
+            conn.Close();
+        }
+
+        // নাম বা ফোন দিয়ে খোঁজা
+        public List<Supplier> Search(string keyword)
+        {
+            List<Supplier> list = new List<Supplier>();
+
+            SqlConnection conn = Db.GetConnection();
+            conn.Open();
+
+            string sql = "SELECT SupplierId, Name, Phone FROM Suppliers " +
+                         "WHERE Name LIKE @key OR Phone LIKE @key ORDER BY Name";
+            SqlCommand cmd = new SqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("@key", "%" + keyword + "%");
+            SqlDataReader reader = cmd.ExecuteReader();
+
+            while (reader.Read())
+            {
+                int id = Convert.ToInt32(reader["SupplierId"]);
+                string name = reader["Name"].ToString();
+                string phone = reader["Phone"].ToString();
+                list.Add(new Supplier(id, name, phone));
+            }
+
+            reader.Close();
+            conn.Close();
+            return list;
+        }
+
+        // Method overloading: exactMatch true হলে নাম হুবহু মিলতে হবে
+        public List<Supplier> Search(string keyword, bool exactMatch)
+        {
+            if (exactMatch == false)
+            {
+                return Search(keyword);
+            }
+
+            List<Supplier> list = new List<Supplier>();
+
+            SqlConnection conn = Db.GetConnection();
+            conn.Open();
+
+            string sql = "SELECT SupplierId, Name, Phone FROM Suppliers WHERE Name = @key";
+            SqlCommand cmd = new SqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("@key", keyword);
+            SqlDataReader reader = cmd.ExecuteReader();
+
+            while (reader.Read())
+            {
+                int id = Convert.ToInt32(reader["SupplierId"]);
+                string name = reader["Name"].ToString();
+                string phone = reader["Phone"].ToString();
+                list.Add(new Supplier(id, name, phone));
+            }
+
+            reader.Close();
+            conn.Close();
+            return list;
         }
     }
 }

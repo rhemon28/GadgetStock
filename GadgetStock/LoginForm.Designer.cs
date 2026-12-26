@@ -28,6 +28,7 @@
             this.txtUsername = new System.Windows.Forms.TextBox();
             this.txtPassword = new System.Windows.Forms.TextBox();
             this.btnLogin = new System.Windows.Forms.Button();
+            this.btnCustomerRegister = new System.Windows.Forms.Button();
             this.SuspendLayout();
             // 
             // label1
@@ -39,13 +40,6 @@
             this.label1.TabIndex = 0;
             this.label1.Text = "Username";
             // 
-            // txtUsername
-            // 
-            this.txtUsername.Location = new System.Drawing.Point(63, 60);
-            this.txtUsername.Name = "txtUsername";
-            this.txtUsername.Size = new System.Drawing.Size(200, 20);
-            this.txtUsername.TabIndex = 1;
-            // 
             // label2
             // 
             this.label2.AutoSize = true;
@@ -54,6 +48,13 @@
             this.label2.Size = new System.Drawing.Size(53, 13);
             this.label2.TabIndex = 2;
             this.label2.Text = "Password";
+            // 
+            // txtUsername
+            // 
+            this.txtUsername.Location = new System.Drawing.Point(63, 60);
+            this.txtUsername.Name = "txtUsername";
+            this.txtUsername.Size = new System.Drawing.Size(200, 20);
+            this.txtUsername.TabIndex = 1;
             // 
             // txtPassword
             // 
@@ -73,12 +74,23 @@
             this.btnLogin.UseVisualStyleBackColor = true;
             this.btnLogin.Click += new System.EventHandler(this.btnLogin_Click);
             // 
+            // btnCustomerRegister
+            // 
+            this.btnCustomerRegister.Location = new System.Drawing.Point(63, 200);
+            this.btnCustomerRegister.Name = "btnCustomerRegister";
+            this.btnCustomerRegister.Size = new System.Drawing.Size(200, 30);
+            this.btnCustomerRegister.TabIndex = 5;
+            this.btnCustomerRegister.Text = "New customer? Register";
+            this.btnCustomerRegister.UseVisualStyleBackColor = true;
+            this.btnCustomerRegister.Click += new System.EventHandler(this.btnCustomerRegister_Click);
+            // 
             // LoginForm
             // 
             this.AcceptButton = this.btnLogin;
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.ClientSize = new System.Drawing.Size(326, 240);
+            this.ClientSize = new System.Drawing.Size(321, 263);
+            this.Controls.Add(this.btnCustomerRegister);
             this.Controls.Add(this.label1);
             this.Controls.Add(this.txtUsername);
             this.Controls.Add(this.label2);
@@ -102,5 +114,6 @@
         private System.Windows.Forms.TextBox txtUsername;
         private System.Windows.Forms.TextBox txtPassword;
         private System.Windows.Forms.Button btnLogin;
+        private System.Windows.Forms.Button btnCustomerRegister;
     }
 }

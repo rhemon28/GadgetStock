@@ -1,127 +1,195 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
+using System.Data.SqlClient;
 
 namespace GadgetStock
 {
-    public class ProductRepository : IRepository<Product>, ISearchable<Product>
+    public class ProductRepository : IProductRepository
     {
-        private const string SelectSql =
+        // প্রোডাক্ট আনার সাধারণ SQL (ক্যাটাগরি ও সাপ্লায়ারের নামসহ, JOIN দিয়ে)
+        private string selectSql =
             "SELECT p.ProductId, p.Name, p.Brand, p.Price, p.Quantity, p.CategoryId, p.SupplierId, " +
             "c.Name AS CategoryName, s.Name AS SupplierName " +
             "FROM Products p " +
             "JOIN Categories c ON p.CategoryId = c.CategoryId " +
             "JOIN Suppliers s ON p.SupplierId = s.SupplierId ";
 
-        public List<Product> GetAll()
+        // database-এর এক সারি থেকে একটা Product object বানানো
+        // ProductFactory ক্যাটাগরি দেখে ঠিক করে MobilePhone, Headphone নাকি অন্য কিছু
+        private Product MakeProduct(SqlDataReader reader)
         {
-            return Query(SelectSql + "ORDER BY p.Name");
-        }
+            int id = Convert.ToInt32(reader["ProductId"]);
+            string name = reader["Name"].ToString();
+            string brand = reader["Brand"].ToString();
+            decimal price = Convert.ToDecimal(reader["Price"]);
+            int quantity = Convert.ToInt32(reader["Quantity"]);
+            int categoryId = Convert.ToInt32(reader["CategoryId"]);
+            int supplierId = Convert.ToInt32(reader["SupplierId"]);
+            string categoryName = reader["CategoryName"].ToString();
 
-        public Product GetById(int id)
-        {
-            var list = Query(SelectSql + "WHERE p.ProductId=@id", new SQLiteParameter("@id", id));
-            return list.Count > 0 ? list[0] : null;
-        }
-
-        public void Add(Product p)
-        {
-            Execute("INSERT INTO Products (Name, Brand, Price, Quantity, CategoryId, SupplierId) " +
-                    "VALUES (@n, @b, @pr, @q, @c, @s)",
-                    new SQLiteParameter("@n", p.Name),
-                    new SQLiteParameter("@b", p.Brand),
-                    new SQLiteParameter("@pr", (double)p.Price),
-                    new SQLiteParameter("@q", p.Quantity),
-                    new SQLiteParameter("@c", p.CategoryId),
-                    new SQLiteParameter("@s", p.SupplierId));
-        }
-
-        // Quantity এখানে বদলায় না, ওটা শুধু Stock In/Out দিয়ে বদলাবে
-        public void Update(Product p)
-        {
-            Execute("UPDATE Products SET Name=@n, Brand=@b, Price=@pr, CategoryId=@c, SupplierId=@s " +
-                    "WHERE ProductId=@id",
-                    new SQLiteParameter("@n", p.Name),
-                    new SQLiteParameter("@b", p.Brand),
-                    new SQLiteParameter("@pr", (double)p.Price),
-                    new SQLiteParameter("@c", p.CategoryId),
-                    new SQLiteParameter("@s", p.SupplierId),
-                    new SQLiteParameter("@id", p.Id));
-        }
-
-        public void Delete(int id)
-        {
-            using (var conn = Db.GetConnection())
-            {
-                conn.Open();
-                var chk = new SQLiteCommand("SELECT COUNT(*) FROM StockLog WHERE ProductId=@id", conn);
-                chk.Parameters.AddWithValue("@id", id);
-                if ((long)chk.ExecuteScalar() > 0)
-                    throw new InvalidOperationException("Cannot delete: this product has stock history.");
-            }
-            Execute("DELETE FROM Products WHERE ProductId=@id", new SQLiteParameter("@id", id));
-        }
-
-        // ISearchable<Product>
-        public List<Product> Search(string keyword)
-        {
-            return Query(SelectSql + "WHERE p.Name LIKE @k OR p.Brand LIKE @k ORDER BY p.Name",
-                         new SQLiteParameter("@k", "%" + keyword + "%"));
-        }
-
-        // Method overloading
-        public List<Product> Search(string keyword, int categoryId)
-        {
-            return Query(SelectSql + "WHERE (p.Name LIKE @k OR p.Brand LIKE @k) AND p.CategoryId=@c ORDER BY p.Name",
-                         new SQLiteParameter("@k", "%" + keyword + "%"),
-                         new SQLiteParameter("@c", categoryId));
-        }
-
-        private Product Map(SQLiteDataReader r)
-        {
-            var p = ProductFactory.Create(
-                Convert.ToInt32(r["ProductId"]),
-                r["Name"].ToString(),
-                r["Brand"] == DBNull.Value ? "" : r["Brand"].ToString(),
-                Convert.ToDecimal(r["Price"]),
-                Convert.ToInt32(r["Quantity"]),
-                Convert.ToInt32(r["CategoryId"]),
-                Convert.ToInt32(r["SupplierId"]),
-                r["CategoryName"].ToString());
-            p.SupplierName = r["SupplierName"].ToString();
+            Product p = ProductFactory.Create(id, name, brand, price, quantity, categoryId, supplierId, categoryName);
+            p.SupplierName = reader["SupplierName"].ToString();
             return p;
         }
 
-        private List<Product> Query(string sql, params SQLiteParameter[] ps)
+        // সব প্রোডাক্ট আনা
+        public List<Product> GetAll()
         {
-            var list = new List<Product>();   // আসলে MobilePhone, Headphone ইত্যাদির মিশ্রণ থাকবে
-            using (var conn = Db.GetConnection())
+            List<Product> list = new List<Product>();
+
+            SqlConnection conn = Db.GetConnection();
+            conn.Open();
+
+            string sql = selectSql + "ORDER BY p.Name";
+            SqlCommand cmd = new SqlCommand(sql, conn);
+            SqlDataReader reader = cmd.ExecuteReader();
+
+            while (reader.Read())
             {
-                conn.Open();
-                using (var cmd = new SQLiteCommand(sql, conn))
-                {
-                    cmd.Parameters.AddRange(ps);
-                    using (var r = cmd.ExecuteReader())
-                    {
-                        while (r.Read())
-                            list.Add(Map(r));
-                    }
-                }
+                list.Add(MakeProduct(reader));
             }
+
+            reader.Close();
+            conn.Close();
             return list;
         }
 
-        private void Execute(string sql, params SQLiteParameter[] ps)
+        // id দিয়ে একটা প্রোডাক্ট আনা (না পেলে null)
+        public Product GetById(int id)
         {
-            using (var conn = Db.GetConnection())
+            Product p = null;
+
+            SqlConnection conn = Db.GetConnection();
+            conn.Open();
+
+            string sql = selectSql + "WHERE p.ProductId=@id";
+            SqlCommand cmd = new SqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("@id", id);
+            SqlDataReader reader = cmd.ExecuteReader();
+
+            if (reader.Read())
             {
-                conn.Open();
-                using (var cmd = new SQLiteCommand(sql, conn))
-                {
-                    cmd.Parameters.AddRange(ps);
-                    cmd.ExecuteNonQuery();
-                }
+                p = MakeProduct(reader);
             }
+
+            reader.Close();
+            conn.Close();
+            return p;
+        }
+
+        // নতুন প্রোডাক্ট যোগ
+        public void Add(Product product)
+        {
+            SqlConnection conn = Db.GetConnection();
+            conn.Open();
+
+            string sql = "INSERT INTO Products (Name, Brand, Price, Quantity, CategoryId, SupplierId) " +
+                         "VALUES (@name, @brand, @price, @quantity, @categoryId, @supplierId)";
+            SqlCommand cmd = new SqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("@name", product.Name);
+            cmd.Parameters.AddWithValue("@brand", product.Brand);
+            cmd.Parameters.AddWithValue("@price", product.Price);
+            cmd.Parameters.AddWithValue("@quantity", product.Quantity);
+            cmd.Parameters.AddWithValue("@categoryId", product.CategoryId);
+            cmd.Parameters.AddWithValue("@supplierId", product.SupplierId);
+            cmd.ExecuteNonQuery();
+
+            conn.Close();
+        }
+
+        // প্রোডাক্টের তথ্য বদলানো।
+        // Quantity এখানে বদলায় না, ওটা শুধু Stock In/Out দিয়ে বদলায়
+        public void Update(Product product)
+        {
+            SqlConnection conn = Db.GetConnection();
+            conn.Open();
+
+            string sql = "UPDATE Products SET Name=@name, Brand=@brand, Price=@price, " +
+                         "CategoryId=@categoryId, SupplierId=@supplierId WHERE ProductId=@id";
+            SqlCommand cmd = new SqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("@name", product.Name);
+            cmd.Parameters.AddWithValue("@brand", product.Brand);
+            cmd.Parameters.AddWithValue("@price", product.Price);
+            cmd.Parameters.AddWithValue("@categoryId", product.CategoryId);
+            cmd.Parameters.AddWithValue("@supplierId", product.SupplierId);
+            cmd.Parameters.AddWithValue("@id", product.Id);
+            cmd.ExecuteNonQuery();
+
+            conn.Close();
+        }
+
+        // প্রোডাক্ট মুছে ফেলা (স্টকের হিস্ট্রি থাকলে মোছা যাবে না)
+        public void Delete(int id)
+        {
+            SqlConnection conn = Db.GetConnection();
+            conn.Open();
+
+            string checkSql = "SELECT COUNT(*) FROM StockLog WHERE ProductId=@id";
+            SqlCommand checkCmd = new SqlCommand(checkSql, conn);
+            checkCmd.Parameters.AddWithValue("@id", id);
+            int count = Convert.ToInt32(checkCmd.ExecuteScalar());
+
+            if (count > 0)
+            {
+                conn.Close();
+                throw new InvalidOperationException("Cannot delete: this product has stock history.");
+            }
+
+            string sql = "DELETE FROM Products WHERE ProductId=@id";
+            SqlCommand cmd = new SqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("@id", id);
+            cmd.ExecuteNonQuery();
+
+            conn.Close();
+        }
+
+        // নাম বা ব্র্যান্ড দিয়ে খোঁজা
+        public List<Product> Search(string keyword)
+        {
+            List<Product> list = new List<Product>();
+
+            SqlConnection conn = Db.GetConnection();
+            conn.Open();
+
+            string sql = selectSql + "WHERE p.Name LIKE @key OR p.Brand LIKE @key ORDER BY p.Name";
+            SqlCommand cmd = new SqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("@key", "%" + keyword + "%");
+            SqlDataReader reader = cmd.ExecuteReader();
+
+            while (reader.Read())
+            {
+                list.Add(MakeProduct(reader));
+            }
+
+            reader.Close();
+            conn.Close();
+            return list;
+        }
+
+        // Method overloading: নাম/ব্র্যান্ড আর ক্যাটাগরি, দুটো মিলিয়ে খোঁজা
+        public List<Product> Search(string keyword, int categoryId)
+        {
+            List<Product> list = new List<Product>();
+
+            SqlConnection conn = Db.GetConnection();
+            conn.Open();
+
+            string sql = selectSql +
+                         "WHERE (p.Name LIKE @key OR p.Brand LIKE @key) AND p.CategoryId=@categoryId " +
+                         "ORDER BY p.Name";
+            SqlCommand cmd = new SqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("@key", "%" + keyword + "%");
+            cmd.Parameters.AddWithValue("@categoryId", categoryId);
+            SqlDataReader reader = cmd.ExecuteReader();
+
+            while (reader.Read())
+            {
+                list.Add(MakeProduct(reader));
+            }
+
+            reader.Close();
+            conn.Close();
+            return list;
         }
     }
 }

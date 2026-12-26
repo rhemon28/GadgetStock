@@ -2,30 +2,73 @@
 
 namespace GadgetStock
 {
+    // abstract ক্লাস: StockIn আর StockOut এর কমন অংশ
     public abstract class StockTransaction : BaseEntity
     {
-        public int ProductId { get; private set; }
-        public int Quantity { get; private set; }
-        public DateTime LogDate { get; protected set; }
-        public string ProductName { get; set; }   // হিস্ট্রি গ্রিডে দেখানোর জন্য
+        private int _productId;
+        private int _quantity;
+        private DateTime _logDate;
+        private StockType _type;
 
-        // Abstract property ও method: সাবক্লাস নিজের মতো বানাবে
-        public abstract StockType Type { get; }
+        // এই প্রপার্টিগুলো শুধু পড়া যায়, মান বসে constructor থেকে
+        public int ProductId
+        {
+            get { return _productId; }
+        }
+
+        public int Quantity
+        {
+            get { return _quantity; }
+        }
+
+        public DateTime LogDate
+        {
+            get { return _logDate; }
+        }
+
+        // IN নাকি OUT
+        public StockType Type
+        {
+            get { return _type; }
+        }
+
+        // হিস্ট্রি গ্রিডে প্রোডাক্টের নাম দেখানোর জন্য
+        public string ProductName { get; set; }
+
+        // abstract মেথড: StockIn স্টক বাড়ায়, StockOut কমায় (polymorphism)
         public abstract void Apply(Product product);
 
-        protected StockTransaction(int id, int productId, int quantity)
+        // constructor ১: নতুন লেনদেন, তারিখ হবে এখনকার সময়
+        protected StockTransaction(int id, int productId, int quantity, StockType type)
             : base(id)
         {
             if (quantity <= 0)
+            {
                 throw new ArgumentException("Quantity must be greater than zero.");
-            ProductId = productId;
-            Quantity = quantity;
-            LogDate = DateTime.Now;
+            }
+            _productId = productId;
+            _quantity = quantity;
+            _type = type;
+            _logDate = DateTime.Now;
+        }
+
+        // constructor ২: ডাটাবেস থেকে আনা লেনদেন, তারিখ দেওয়া থাকে
+        protected StockTransaction(int id, int productId, int quantity, StockType type, DateTime logDate)
+            : base(id)
+        {
+            if (quantity <= 0)
+            {
+                throw new ArgumentException("Quantity must be greater than zero.");
+            }
+            _productId = productId;
+            _quantity = quantity;
+            _type = type;
+            _logDate = logDate;
         }
 
         public override string GetInfo()
         {
-            return Type + " " + Quantity + " unit(s) of product #" + ProductId;
+            return Type.ToString() + " " + Quantity + " unit(s) of product #" + ProductId;
         }
     }
 }

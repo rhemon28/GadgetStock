@@ -1,120 +1,150 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Data.SQLite;
-using System.Globalization;
+using System.Data.SqlClient;
 
 namespace GadgetStock
 {
-    // Custom delegate
-    public delegate void StockChangedHandler(StockTransaction transaction, Product product);
-
-    public class StockRepository : IRepository<StockTransaction>
+    public class StockRepository : IStockRepository
     {
-        // Event: স্টক বদলালে ফর্ম নিজে রিফ্রেশ হবে
-        public event StockChangedHandler StockChanged;
-
-        private const string SelectSql =
+        // হিস্ট্রি আনার সাধারণ SQL (প্রোডাক্টের নামসহ)
+        private string selectSql =
             "SELECT l.LogId, l.ProductId, l.Type, l.Quantity, l.LogDate, p.Name AS ProductName " +
             "FROM StockLog l JOIN Products p ON l.ProductId = p.ProductId ";
 
+        // database-এর এক সারি থেকে StockIn বা StockOut বানানো
+        private StockTransaction MakeTransaction(SqlDataReader reader)
+        {
+            int id = Convert.ToInt32(reader["LogId"]);
+            int productId = Convert.ToInt32(reader["ProductId"]);
+            int quantity = Convert.ToInt32(reader["Quantity"]);
+            DateTime date = Convert.ToDateTime(reader["LogDate"]);
+
+            StockTransaction t;
+            if (reader["Type"].ToString() == "IN")
+            {
+                t = new StockIn(id, productId, quantity, date);
+            }
+            else
+            {
+                t = new StockOut(id, productId, quantity, date);
+            }
+
+            t.ProductName = reader["ProductName"].ToString();
+            return t;
+        }
+
+        // সব হিস্ট্রি (নতুন আগে)
         public List<StockTransaction> GetAll()
         {
-            return Query(SelectSql + "ORDER BY l.LogId DESC");
+            List<StockTransaction> list = new List<StockTransaction>();
+
+            SqlConnection conn = Db.GetConnection();
+            conn.Open();
+
+            string sql = selectSql + "ORDER BY l.LogId DESC";
+            SqlCommand cmd = new SqlCommand(sql, conn);
+            SqlDataReader reader = cmd.ExecuteReader();
+
+            while (reader.Read())
+            {
+                list.Add(MakeTransaction(reader));
+            }
+
+            reader.Close();
+            conn.Close();
+            return list;
         }
 
-        // Method overloading: একটা প্রোডাক্টের হিস্ট্রি
+        // Method overloading: শুধু একটা প্রোডাক্টের হিস্ট্রি
         public List<StockTransaction> GetAll(int productId)
         {
-            return Query(SelectSql + "WHERE l.ProductId=@pid ORDER BY l.LogId DESC",
-                         new SQLiteParameter("@pid", productId));
+            List<StockTransaction> list = new List<StockTransaction>();
+
+            SqlConnection conn = Db.GetConnection();
+            conn.Open();
+
+            string sql = selectSql + "WHERE l.ProductId=@productId ORDER BY l.LogId DESC";
+            SqlCommand cmd = new SqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("@productId", productId);
+            SqlDataReader reader = cmd.ExecuteReader();
+
+            while (reader.Read())
+            {
+                list.Add(MakeTransaction(reader));
+            }
+
+            reader.Close();
+            conn.Close();
+            return list;
         }
 
+        // id দিয়ে একটা লেনদেন আনা (না পেলে null)
         public StockTransaction GetById(int id)
         {
-            var list = Query(SelectSql + "WHERE l.LogId=@id", new SQLiteParameter("@id", id));
-            return list.Count > 0 ? list[0] : null;
+            StockTransaction t = null;
+
+            SqlConnection conn = Db.GetConnection();
+            conn.Open();
+
+            string sql = selectSql + "WHERE l.LogId=@id";
+            SqlCommand cmd = new SqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("@id", id);
+            SqlDataReader reader = cmd.ExecuteReader();
+
+            if (reader.Read())
+            {
+                t = MakeTransaction(reader);
+            }
+
+            reader.Close();
+            conn.Close();
+            return t;
         }
 
+        // নতুন লেনদেন: স্টক আপডেট করা আর হিস্ট্রিতে লিখে রাখা
         public void Add(StockTransaction t)
         {
-            Process(t);
+            // ধাপ ১: প্রোডাক্টটা database থেকে আনা
+            ProductRepository productRepo = new ProductRepository();
+            Product product = productRepo.GetById(t.ProductId);
+
+            if (product == null)
+            {
+                throw new InvalidOperationException("Product not found.");
+            }
+
+            // ধাপ ২: স্টক বাড়ানো বা কমানো।
+            // t যদি StockIn হয় তাহলে বাড়ে, StockOut হলে কমে (polymorphism)।
+            // স্টক কম থাকলে এখানেই InsufficientStockException আসবে, database-এ কিছু যাবে না
+            t.Apply(product);
+
+            // ধাপ ৩: নতুন Quantity আর হিস্ট্রির লাইন database-এ সেভ করা
+            SqlConnection conn = Db.GetConnection();
+            conn.Open();
+
+            string sql = "UPDATE Products SET Quantity=@quantity WHERE ProductId=@id; " +
+                         "INSERT INTO StockLog (ProductId, Type, Quantity) VALUES (@productId, @type, @qty)";
+            SqlCommand cmd = new SqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("@quantity", product.Quantity);
+            cmd.Parameters.AddWithValue("@id", product.Id);
+            cmd.Parameters.AddWithValue("@productId", t.ProductId);
+            cmd.Parameters.AddWithValue("@type", t.Type.ToString());   // "IN" বা "OUT"
+            cmd.Parameters.AddWithValue("@qty", t.Quantity);
+            cmd.ExecuteNonQuery();
+
+            conn.Close();
         }
 
-        public void Update(StockTransaction t)
+        // স্টকের হিস্ট্রি বদলানো যায় না
+        public void Update(StockTransaction transaction)
         {
             throw new NotSupportedException("Stock history cannot be edited.");
         }
 
+        // স্টকের হিস্ট্রি মোছা যায় না
         public void Delete(int id)
         {
             throw new NotSupportedException("Stock history cannot be deleted.");
-        }
-
-        private void Process(StockTransaction t)
-        {
-            Product product = new ProductRepository().GetById(t.ProductId);
-            if (product == null)
-                throw new InvalidOperationException("Product not found.");
-
-            // Polymorphism: StockIn হলে বাড়বে, StockOut হলে কমবে
-            t.Apply(product);
-
-            using (var conn = Db.GetConnection())
-            {
-                conn.Open();
-                using (var tx = conn.BeginTransaction())
-                {
-                    var upd = new SQLiteCommand("UPDATE Products SET Quantity=@q WHERE ProductId=@id", conn, tx);
-                    upd.Parameters.AddWithValue("@q", product.Quantity);
-                    upd.Parameters.AddWithValue("@id", product.Id);
-                    upd.ExecuteNonQuery();
-
-                    var ins = new SQLiteCommand(
-                        "INSERT INTO StockLog (ProductId, Type, Quantity) VALUES (@p, @t, @q)", conn, tx);
-                    ins.Parameters.AddWithValue("@p", t.ProductId);
-                    ins.Parameters.AddWithValue("@t", t.Type.ToString());   // "IN" বা "OUT"
-                    ins.Parameters.AddWithValue("@q", t.Quantity);
-                    ins.ExecuteNonQuery();
-
-                    tx.Commit();
-                }
-            }
-
-            if (StockChanged != null)
-                StockChanged(t, product);   // event চালু
-        }
-
-        private List<StockTransaction> Query(string sql, params SQLiteParameter[] ps)
-        {
-            var list = new List<StockTransaction>();
-            using (var conn = Db.GetConnection())
-            {
-                conn.Open();
-                using (var cmd = new SQLiteCommand(sql, conn))
-                {
-                    cmd.Parameters.AddRange(ps);
-                    using (var r = cmd.ExecuteReader())
-                    {
-                        while (r.Read())
-                        {
-                            int id = Convert.ToInt32(r["LogId"]);
-                            int pid = Convert.ToInt32(r["ProductId"]);
-                            int qty = Convert.ToInt32(r["Quantity"]);
-                            DateTime date = DateTime.Parse(r["LogDate"].ToString(), CultureInfo.InvariantCulture);
-
-                            StockTransaction t;
-                            if (r["Type"].ToString() == "IN")
-                                t = new StockIn(id, pid, qty, date);
-                            else
-                                t = new StockOut(id, pid, qty, date);
-
-                            t.ProductName = r["ProductName"].ToString();
-                            list.Add(t);
-                        }
-                    }
-                }
-            }
-            return list;
         }
     }
 }

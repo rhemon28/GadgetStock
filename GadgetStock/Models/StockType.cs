@@ -1,9 +1,6 @@
-﻿using System;
-
-
-namespace GadgetStock
+﻿namespace GadgetStock
 {
-    // Enum
+    // enum: কয়েকটা নির্দিষ্ট মানের তালিকা
     public enum StockType
     {
         IN,

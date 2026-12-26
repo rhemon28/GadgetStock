@@ -12,22 +12,39 @@ namespace GadgetStock
             get { return _name; }
             set
             {
-                if (string.IsNullOrWhiteSpace(value))
+                if (value == null || value.Trim() == "")
+                {
                     throw new ArgumentException("Supplier name cannot be empty.");
+                }
                 _name = value.Trim();
             }
         }
 
-        // ফাঁকা হতে পারে, তাই null হলে খালি স্ট্রিং রাখা হচ্ছে
+        // ফোন ফাঁকা হতে পারে, null এলে খালি লেখা রাখা হবে
         public string Phone
         {
             get { return _phone; }
-            set { _phone = (value ?? "").Trim(); }
+            set
+            {
+                if (value == null)
+                {
+                    _phone = "";
+                }
+                else
+                {
+                    _phone = value.Trim();
+                }
+            }
         }
 
-        // Constructor overloading + chaining
-        public Supplier(string name, string phone) : this(0, name, phone) { }
+        // constructor ১: id ছাড়া (নতুন সাপ্লায়ার)
+        public Supplier(string name, string phone)
+        {
+            Name = name;
+            Phone = phone;
+        }
 
+        // constructor ২: id সহ (ডাটাবেস থেকে আনা সাপ্লায়ার)
         public Supplier(int id, string name, string phone) : base(id)
         {
             Name = name;

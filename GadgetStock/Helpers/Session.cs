@@ -1,23 +1,43 @@
 ﻿namespace GadgetStock
 {
-    // Static class: কোনো অবজেক্ট বানানো যায় না, বর্তমান লগইন ইউজার ধরে রাখে
+    // static ক্লাস: এখন কে লগইন করে আছে সেটা মনে রাখে
     public static class Session
     {
-        public static User CurrentUser { get; private set; }
+        // বর্তমান ইউজার এখানে থাকে, বাইরে থেকে সরাসরি ছোঁয়া যায় না
+        private static User _currentUser;
 
+        // বাইরে থেকে শুধু দেখা যায়
+        public static User CurrentUser
+        {
+            get { return _currentUser; }
+        }
+
+        // কেউ লগইন করে আছে কিনা
         public static bool IsLoggedIn
         {
-            get { return CurrentUser != null; }
+            get
+            {
+                if (_currentUser != null)
+                {
+                    return true;
+                }
+                else
+                {
+                    return false;
+                }
+            }
         }
 
+        // লগইন করলে ইউজারকে মনে রাখা
         public static void Login(User user)
         {
-            CurrentUser = user;
+            _currentUser = user;
         }
 
+        // লগআউট করলে ভুলে যাওয়া
         public static void Logout()
         {
-            CurrentUser = null;
+            _currentUser = null;
         }
     }
 }

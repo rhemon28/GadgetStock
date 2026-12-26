@@ -67,28 +67,37 @@
     <Compile Include="Helpers\Db.cs" />
     <Compile Include="Helpers\Session.cs" />
     <Compile Include="Interfaces\IAuthService.cs" />
-    <Compile Include="Interfaces\IRepository.cs" />
-    <Compile Include="Interfaces\ISearchable.cs" />
+    <Compile Include="Interfaces\ICategoryRepository.cs" />
+    <Compile Include="Interfaces\IProductRepository.cs" />
+    <Compile Include="Interfaces\IStockRepository.cs" />
+    <Compile Include="Interfaces\ISupplierRepository.cs" />
+    <Compile Include="Interfaces\IUserRepository.cs" />
     <Compile Include="LoginForm.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="LoginForm.Designer.cs">
       <DependentUpon>LoginForm.cs</DependentUpon>
     </Compile>
+    <Compile Include="Models\AdminUser.cs" />
     <Compile Include="Models\BaseEntity.cs" />
     <Compile Include="Models\Category.cs" />
     <Compile Include="Models\Charger.cs" />
+    <Compile Include="Models\Customer.cs" />
     <Compile Include="Models\GeneralGadget.cs" />
     <Compile Include="Models\Headphone.cs" />
     <Compile Include="Models\MobilePhone.cs" />
     <Compile Include="Models\Product.cs" />
     <Compile Include="Models\ProductFactory.cs" />
+    <Compile Include="Models\Salesperson.cs" />
     <Compile Include="Models\StockIn.cs" />
+    <Compile Include="Models\StockKeeper.cs" />
     <Compile Include="Models\StockOut.cs" />
     <Compile Include="Models\StockTransaction.cs" />
     <Compile Include="Models\StockType.cs" />
+    <Compile Include="Models\StoreManager.cs" />
     <Compile Include="Models\Supplier.cs" />
     <Compile Include="Models\User.cs" />
+    <Compile Include="Models\UserFactory.cs" />
     <Compile Include="ProductForm.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -97,6 +106,18 @@
     </Compile>
     <Compile Include="Program.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="RegisterMenuForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="RegisterMenuForm.Designer.cs">
+      <DependentUpon>RegisterMenuForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="RegistrationForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="RegistrationForm.Designer.cs">
+      <DependentUpon>RegistrationForm.cs</DependentUpon>
+    </Compile>
     <Compile Include="Repositories\CategoryRepository.cs" />
     <Compile Include="Repositories\ProductRepository.cs" />
     <Compile Include="Repositories\StockRepository.cs" />
@@ -114,6 +135,9 @@
     <Compile Include="SupplierForm.Designer.cs">
       <DependentUpon>SupplierForm.cs</DependentUpon>
     </Compile>
+    <EmbeddedResource Include="DashboardForm.resx">
+      <DependentUpon>DashboardForm.cs</DependentUpon>
+    </EmbeddedResource>
     <EmbeddedResource Include="LoginForm.resx">
       <DependentUpon>LoginForm.cs</DependentUpon>
     </EmbeddedResource>
@@ -126,9 +150,6 @@
       <AutoGen>True</AutoGen>
       <DependentUpon>Resources.resx</DependentUpon>
     </Compile>
-    <None Include="gadgetstock.db">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
     <None Include="packages.config" />
     <None Include="Properties\Settings.settings">
       <Generator>SettingsSingleFileGenerator</Generator>

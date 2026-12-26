@@ -23,6 +23,7 @@
             this.btnProducts = new System.Windows.Forms.Button();
             this.btnStock = new System.Windows.Forms.Button();
             this.btnLogout = new System.Windows.Forms.Button();
+            this.btnRegister = new System.Windows.Forms.Button();
             this.SuspendLayout();
             // 
             // lblWelcome
@@ -31,7 +32,7 @@
             this.lblWelcome.Font = new System.Drawing.Font("Microsoft Sans Serif", 14F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.lblWelcome.Location = new System.Drawing.Point(50, 25);
             this.lblWelcome.Name = "lblWelcome";
-            this.lblWelcome.Size = new System.Drawing.Size(88, 24);
+            this.lblWelcome.Size = new System.Drawing.Size(98, 24);
             this.lblWelcome.TabIndex = 0;
             this.lblWelcome.Text = "Welcome";
             // 
@@ -85,11 +86,22 @@
             this.btnLogout.UseVisualStyleBackColor = true;
             this.btnLogout.Click += new System.EventHandler(this.btnLogout_Click);
             // 
+            // btnRegister
+            // 
+            this.btnRegister.Location = new System.Drawing.Point(50, 389);
+            this.btnRegister.Name = "btnRegister";
+            this.btnRegister.Size = new System.Drawing.Size(300, 45);
+            this.btnRegister.TabIndex = 6;
+            this.btnRegister.Text = "Register User";
+            this.btnRegister.UseVisualStyleBackColor = true;
+            this.btnRegister.Click += new System.EventHandler(this.btnRegister_Click);
+            // 
             // DashboardForm
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.ClientSize = new System.Drawing.Size(400, 390);
+            this.ClientSize = new System.Drawing.Size(398, 486);
+            this.Controls.Add(this.btnRegister);
             this.Controls.Add(this.lblWelcome);
             this.Controls.Add(this.btnCategories);
             this.Controls.Add(this.btnSuppliers);
@@ -114,5 +126,6 @@
         private System.Windows.Forms.Button btnProducts;
         private System.Windows.Forms.Button btnStock;
         private System.Windows.Forms.Button btnLogout;
+        private System.Windows.Forms.Button btnRegister;
     }
 }

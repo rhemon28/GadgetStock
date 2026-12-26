@@ -1,22 +1,19 @@
-﻿using System.Data.SQLite;
-using System.IO;
-using System.Windows.Forms;
+﻿using System.Data.SqlClient;
 
 namespace GadgetStock
 {
-    // Static class + static constructor
+    // static ক্লাস: new করতে হয় না, সরাসরি Db.GetConnection() ডাকা যায়
     public static class Db
     {
-        private static readonly string dbPath;
+        // নিজের PC-র server name এখানে দাও (ডেমোর দিন অন্য পিসিতে বদলাতে হবে)
+        private static string connString =
+            @"Data Source=DESKTOP-ORGR73L\SQLEXPRESS;Initial Catalog=GadgetStockDB;Integrated Security=True;";
 
-        static Db()
+        // নতুন connection বানিয়ে দেয় (খোলা বা বন্ধ করা যে ডাকছে তার কাজ)
+        public static SqlConnection GetConnection()
         {
-            dbPath = Path.Combine(Application.StartupPath, "gadgetstock.db");
-        }
-
-        public static SQLiteConnection GetConnection()
-        {
-            return new SQLiteConnection("Data Source=" + dbPath + ";Version=3;");
+            SqlConnection conn = new SqlConnection(connString);
+            return conn;
         }
     }
 }

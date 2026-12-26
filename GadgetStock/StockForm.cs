@@ -1,23 +1,29 @@
 ﻿using System;
 using System.Windows.Forms;
-using static System.Windows.Forms.VisualStyles.VisualStyleElement.Window;
 
 namespace GadgetStock
 {
     public partial class StockForm : Form
     {
-        private readonly StockRepository _repo = new StockRepository();
-        private readonly ProductRepository _productRepo = new ProductRepository();
+        private StockRepository _repo = new StockRepository();
+        private ProductRepository _productRepo = new ProductRepository();
 
         public StockForm()
         {
             InitializeComponent();
-            this.Load += (s, e) => { LoadProducts(); LoadLog(); };
-            this.FormClosed += (s, e) => _repo.StockChanged -= OnStockChanged;
-            _repo.StockChanged += OnStockChanged;   // event subscribe
-            cmbProduct.SelectedIndexChanged += (s, e) => ShowCurrentQty();
+
+            // রোল অনুযায়ী বাটন চালু বা বন্ধ (Stock Keeper শুধু In, Salesperson শুধু Out)
+            btnStockIn.Enabled = Session.CurrentUser.CanStockIn();
+            btnStockOut.Enabled = Session.CurrentUser.CanStockOut();
         }
 
+        private void StockForm_Load(object sender, EventArgs e)
+        {
+            LoadProducts();
+            LoadLog();
+        }
+
+        // ড্রপডাউনে সব প্রোডাক্ট আনা
         private void LoadProducts()
         {
             cmbProduct.DataSource = _productRepo.GetAll();
@@ -26,45 +32,71 @@ namespace GadgetStock
             ShowCurrentQty();
         }
 
+        // গ্রিডে স্টকের হিস্ট্রি দেখানো
         private void LoadLog()
         {
             dgvLog.DataSource = _repo.GetAll();
         }
 
+        // প্রোডাক্ট বদলালে বর্তমান স্টক দেখানো
+        private void cmbProduct_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            ShowCurrentQty();
+        }
+
         private void ShowCurrentQty()
         {
-            var p = cmbProduct.SelectedItem as Product;
-            lblCurrentQty.Text = (p == null) ? "" : "Current stock: " + p.Quantity;
+            Product product = (Product)cmbProduct.SelectedItem;
+
+            if (product == null)
+            {
+                lblCurrentQty.Text = "";
+            }
+            else
+            {
+                lblCurrentQty.Text = "Current stock: " + product.Quantity;
+            }
         }
 
-        // Event handler: স্টক বদলালে নিজে থেকেই চলবে
-        private void OnStockChanged(StockTransaction t, Product p)
-        {
-            LoadProducts();
-            cmbProduct.SelectedValue = p.Id;
-            ShowCurrentQty();
-            LoadLog();
-        }
-
+        // Stock In বা Out-এর সাধারণ কাজ
         private void DoStock(StockType type)
         {
-            var p = cmbProduct.SelectedItem as Product;
-            if (p == null) { MessageBox.Show("Select a product."); return; }
-            int qty = (int)numQty.Value;
+            Product product = (Product)cmbProduct.SelectedItem;
+
+            if (product == null)
+            {
+                MessageBox.Show("Select a product.");
+                return;
+            }
+
+            int quantity = Convert.ToInt32(numQty.Value);
 
             try
             {
-                StockTransaction t;
-                if (type == StockType.IN)
-                    t = new StockIn(p.Id, qty);
-                else
-                    t = new StockOut(p.Id, qty);
+                StockTransaction transaction;
 
-                _repo.Add(t);
+                if (type == StockType.IN)
+                {
+                    transaction = new StockIn(product.Id, quantity);
+                }
+                else
+                {
+                    transaction = new StockOut(product.Id, quantity);
+                }
+
+                _repo.Add(transaction);
                 MessageBox.Show("Stock updated.");
+
+                // সফল হলে প্রোডাক্টের নতুন স্টক ও হিস্ট্রি আবার দেখানো
+                int selectedId = product.Id;
+                LoadProducts();
+                cmbProduct.SelectedValue = selectedId;
+                ShowCurrentQty();
+                LoadLog();
             }
             catch (InsufficientStockException ex)
             {
+                // স্টকের চেয়ে বেশি বের করতে চাইলে
                 MessageBox.Show(ex.Message);
             }
             catch (Exception ex)
@@ -73,7 +105,14 @@ namespace GadgetStock
             }
         }
 
-        private void btnStockIn_Click(object sender, EventArgs e) { DoStock(StockType.IN); }
-        private void btnStockOut_Click(object sender, EventArgs e) { DoStock(StockType.OUT); }
+        private void btnStockIn_Click(object sender, EventArgs e)
+        {
+            DoStock(StockType.IN);
+        }
+
+        private void btnStockOut_Click(object sender, EventArgs e)
+        {
+            DoStock(StockType.OUT);
+        }
     }
 }
