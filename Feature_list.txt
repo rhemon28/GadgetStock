@@ -1,34 +1,67 @@
 # GadgetStock: Electronic Gadget Inventory Management System
 
 **Platform:** C# Windows Forms Desktop Application
-**Database:** SQLite (works fully offline)
+**Database:** Microsoft SQL Server (local SQL Server Express, works without internet)
+**Design:** Layered and object-oriented (Forms -> Repositories -> Models)
 
 ## Feature List
 
 **1. Authentication**
-- Secure admin login with username and password
+- Login with username and password
+- Role-based Dashboard: each user sees only the menu buttons allowed for their role
 - Logout and return to the login screen
 
-**2. Category Management**
+**2. User Roles and Access Control**
+- Admin: full access (categories, suppliers, products, stock) and can register new users
+- Store Manager: manages categories, suppliers and products, and can view the stock history
+- Stock Keeper: can add incoming stock (Stock In)
+- Salesperson: can record sales (Stock Out) and view products
+- Customer: can view products only
+
+**3. User Registration**
+- Customers can register themselves from the login screen
+- Admin registers Admin, Store Manager, Stock Keeper and Salesperson accounts from the Dashboard
+- Role-specific details: Branch (Store Manager), Shift (Stock Keeper), Counter (Salesperson)
+- Input validation with an error message beside each field:
+  - Name, username and address are required
+  - Valid email format
+  - Phone number must be 11 digits and start with 01
+  - Password of at least 6 characters, with Confirm Password check
+  - User must be at least 18 years old
+  - Gender must be selected
+- Duplicate usernames are rejected
+
+**4. Category Management**
 - Add, edit, and delete gadget categories (e.g., Mobile, Headphone, Charger)
+- A category that still has products cannot be deleted
 
-**3. Supplier Management**
+**5. Supplier Management**
 - Add, edit, and delete supplier records (name and phone number)
+- A supplier that still has products cannot be deleted
 
-**4. Product Management**
+**6. Product Management**
 - Add, edit, and delete gadgets with brand, price, quantity, category, and supplier
+- Warranty period is set automatically by product type (Mobile 12 months, Headphone 6, Charger 3, others 6)
 - Search products by name or brand
 - View all products in a single table
+- Users without management rights can only view and search
+- A product that has stock history cannot be deleted
 
-**5. Stock In**
+**7. Stock In**
 - Record incoming stock for a product
 - Product quantity increases automatically
 
-**6. Stock Out**
+**8. Stock Out**
 - Record outgoing stock (sales) for a product
 - Product quantity decreases automatically
 - Prevents removing more items than are available in stock
 
-**7. Stock History**
+**9. Stock History**
 - View the complete log of all stock-in and stock-out transactions with product, quantity, type, and date
+- History records cannot be edited or deleted
 
+## Technical Highlights
+- Object-oriented design: abstract classes, inheritance, polymorphism, interfaces, custom exception, static and sealed classes
+- All database work is done in Repository classes, forms do not contain SQL
+- Parameterized SQL queries
+- Input validation and clear error messages throughout
