@@ -2,7 +2,7 @@
 
 namespace GadgetStock
 {
-    // Customer ক্লাস User থেকে ইনহেরিট করেছে
+
     public sealed class Customer : User
     {
         public Customer(int id, string fullName, string username, string password,
@@ -11,8 +11,7 @@ namespace GadgetStock
         {
         }
 
-        // Customer কোনো অনুমতি ওভাররাইড করে না,
-        // তাই বাবা-ক্লাসের ডিফল্ট (সব false) থাকে, মানে সে শুধু প্রোডাক্ট দেখতে পারবে
+
         public override string GetRole()
         {
             return "Customer";

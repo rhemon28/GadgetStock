@@ -9,8 +9,6 @@ namespace GadgetStock
         {
             InitializeComponent();
         }
-
-        // ফর্ম খোলার সময় এই মেথড চলে (এখন কিছু করার নেই, তবে Designer এটা জুড়ে রেখেছে)
         private void LoginForm_Load(object sender, EventArgs e)
         {
         }
@@ -28,7 +26,6 @@ namespace GadgetStock
 
             try
             {
-                // interface দিয়ে ব্যবহার: ফর্ম জানে না ভেতরে কোন ক্লাস কাজ করছে
                 IAuthService auth = new UserRepository();
                 User user = auth.Login(username, password);
 
@@ -40,24 +37,20 @@ namespace GadgetStock
                     return;
                 }
 
-                // লগইন সফল: ইউজারকে Session-এ রেখে Dashboard খোলা
                 Session.Login(user);
                 this.Hide();
 
                 DashboardForm dash = new DashboardForm();
-                dash.ShowDialog();   // Dashboard বন্ধ না হওয়া পর্যন্ত এখানে অপেক্ষা করবে
+                dash.ShowDialog();
 
-                // Dashboard বন্ধ হওয়ার পর এখান থেকে চলবে
                 if (dash.LoggedOut)
                 {
-                    // Logout করলে আবার Login ফর্ম দেখানো
                     Session.Logout();
                     txtPassword.Text = "";
                     this.Show();
                 }
                 else
                 {
-                    // X চেপে বন্ধ করলে পুরো অ্যাপ বন্ধ
                     this.Close();
                 }
             }

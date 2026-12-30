@@ -5,10 +5,10 @@ namespace GadgetStock
 {
     public partial class RegistrationForm : Form
     {
-        private string _role;      // এই ফর্ম কোন রোলের জন্য
-        private bool _hasExtra;    // বাড়তি ঘর (Branch / Shift / Counter) আছে কিনা
+        private string _role;      
+        private bool _hasExtra;    
 
-        // constructor ১: রোল না দিলে Customer ধরা হবে
+        
         public RegistrationForm()
         {
             InitializeComponent();
@@ -16,7 +16,7 @@ namespace GadgetStock
             SetupForRole();
         }
 
-        // constructor ২: রোলের নাম দিয়ে (overloading)
+        
         public RegistrationForm(string role)
         {
             InitializeComponent();
@@ -24,7 +24,7 @@ namespace GadgetStock
             SetupForRole();
         }
 
-        // রোল অনুযায়ী ফর্ম সাজানো
+        
         private void SetupForRole()
         {
             lbltitle.Text = "Register as " + _role;
@@ -57,7 +57,7 @@ namespace GadgetStock
             }
             else
             {
-                // Admin ও Customer-এর বাড়তি ঘর নেই
+               
                 _hasExtra = false;
             }
 
@@ -73,7 +73,7 @@ namespace GadgetStock
 
         private void btnregister_Click(object sender, EventArgs e)
         {
-            // ধাপ ১: আগের error মুছে ফেলা
+           
             lblerrorname.Text = "";
             lblerrorusername.Text = "";
             lblerroremail.Text = "";
@@ -85,17 +85,17 @@ namespace GadgetStock
             lblerroraddress.Text = "";
             lblerrorextra.Text = "";
 
-            // ধাপ ২: textbox-এর লেখা variable-এ নেওয়া (Trim() = আগে-পিছের স্পেস কেটে ফেলে)
+            
             string name = txtname.Text.Trim();
             string username = txtusername.Text.Trim();
             string email = txtemail.Text.Trim();
             string phone = txtphone.Text.Trim();
             string address = rtbaddress.Text.Trim();
 
-            // ok = true মানে এখনো কোনো ভুল পাওয়া যায়নি
+            
             bool ok = true;
 
-            // ধাপ ৩: প্রতিটা ঘর check করা
+            
             if (name == "")
             {
                 lblerrorname.Text = "Please enter name";
@@ -108,14 +108,14 @@ namespace GadgetStock
                 ok = false;
             }
 
-            // email: @ ও . দুটোই থাকতে হবে, শুরুতে @ বা শেষে . থাকা যাবে না
+            
             if (!email.Contains("@") || !email.Contains(".") || email.StartsWith("@") || email.EndsWith("."))
             {
                 lblerroremail.Text = "Please enter a valid email";
                 ok = false;
             }
 
-            // phone: ১১ অঙ্ক, 01 দিয়ে শুরু, আর প্রতিটা অক্ষর অঙ্ক
+            
             bool phoneOk = true;
             if (phone.Length != 11 || !phone.StartsWith("01"))
             {
@@ -146,7 +146,7 @@ namespace GadgetStock
                 ok = false;
             }
 
-            // জন্মতারিখ: ১৮ বছর আগের তারিখের পরে হলে বয়স ১৮ এর কম
+            
             if (dtpdob.Value.Date > DateTime.Today.AddYears(-18))
             {
                 lblerrordob.Text = "Must be at least 18 years old";
@@ -165,20 +165,20 @@ namespace GadgetStock
                 ok = false;
             }
 
-            // বাড়তি ঘর থাকলে সেটাও বাছতে হবে
+            
             if (_hasExtra == true && cmbextra.Text == "")
             {
                 lblerrorextra.Text = "Please select an option";
                 ok = false;
             }
 
-            // ধাপ ৪: ভুল থাকলে থেমে যাও, database-এ যাবে না
+            
             if (ok == false)
             {
                 return;
             }
 
-            // ধাপ ৫: gender ও extra বের করা
+            
             string gender = "Female";
             if (rbmale.Checked)
             {
@@ -191,7 +191,7 @@ namespace GadgetStock
                 extra = cmbextra.Text;
             }
 
-            // ধাপ ৬: রোল অনুযায়ী object বানিয়ে database-এ সেভ করা
+            
             try
             {
                 User user = UserFactory.Create(_role, 0, name, username, txtpass.Text,
@@ -205,7 +205,7 @@ namespace GadgetStock
             }
             catch (Exception ex)
             {
-                // একই username আগে থেকে থাকলে
+                
                 if (ex.Message.Contains("UNIQUE"))
                 {
                     lblerrorusername.Text = "Username already taken";
