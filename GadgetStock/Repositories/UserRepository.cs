@@ -4,14 +4,14 @@ using System.Data.SqlClient;
 
 namespace GadgetStock
 {
-    // একই ক্লাস দুটো interface মানছে: IUserRepository ও IAuthService
+   
     public class UserRepository : IUserRepository, IAuthService
     {
         private string selectSql =
             "SELECT UserId, FullName, Username, Password, Email, Phone, DOB, Gender, Address, Role, ExtraInfo " +
             "FROM Users ";
 
-        // database-এর এক সারি থেকে সঠিক রোলের User object বানানো
+       
         private User MakeUser(SqlDataReader reader)
         {
             string role = reader["Role"].ToString();
@@ -31,7 +31,7 @@ namespace GadgetStock
             return user;
         }
 
-        // IAuthService-এর মেথড: username আর password মিললে User ফেরত, না মিললে null
+        
         public User Login(string username, string password)
         {
             User user = null;
@@ -55,29 +55,37 @@ namespace GadgetStock
             return user;
         }
 
-        // সব ইউজার আনা
-        public List<User> GetAll()
+        
+        public User[] GetAll()
         {
-            List<User> list = new List<User>();
-
             SqlConnection conn = Db.GetConnection();
             conn.Open();
 
+           
+            SqlCommand countCmd = new SqlCommand("SELECT COUNT(*) FROM Users", conn);
+            int total = Convert.ToInt32(countCmd.ExecuteScalar());
+
+            
+            User[] users = new User[total];
+
+            
             string sql = selectSql + "ORDER BY UserId";
             SqlCommand cmd = new SqlCommand(sql, conn);
             SqlDataReader reader = cmd.ExecuteReader();
 
+            int i = 0;
             while (reader.Read())
             {
-                list.Add(MakeUser(reader));
+                users[i] = MakeUser(reader);
+                i = i + 1;
             }
 
             reader.Close();
             conn.Close();
-            return list;
+            return users;
         }
 
-        // id দিয়ে একজন ইউজার আনা (না পেলে null)
+       
         public User GetById(int id)
         {
             User user = null;
@@ -100,7 +108,7 @@ namespace GadgetStock
             return user;
         }
 
-        // নতুন ইউজার সেভ করা
+        
         public void Add(User user)
         {
             SqlConnection conn = Db.GetConnection();
@@ -117,20 +125,20 @@ namespace GadgetStock
             cmd.Parameters.AddWithValue("@dob", user.DOB.Date);
             cmd.Parameters.AddWithValue("@gender", user.Gender);
             cmd.Parameters.AddWithValue("@address", user.Address);
-            cmd.Parameters.AddWithValue("@role", user.GetRole());   // রোলের নাম সাবক্লাস নিজে বলে দেয় (polymorphism)
+            cmd.Parameters.AddWithValue("@role", user.GetRole());   
             cmd.Parameters.AddWithValue("@extraInfo", user.ExtraInfo);
             cmd.ExecuteNonQuery();
 
             conn.Close();
         }
 
-        // ইউজার বদলানো যায় না (এখনো বানানো হয়নি)
+    
         public void Update(User user)
         {
             throw new NotSupportedException("User update is not supported.");
         }
 
-        // ইউজার মোছা যায় না (এখনো বানানো হয়নি)
+       
         public void Delete(int id)
         {
             throw new NotSupportedException("User delete is not supported.");
